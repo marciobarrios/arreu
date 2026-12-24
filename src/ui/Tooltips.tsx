@@ -61,6 +61,7 @@ export function Tooltips() {
     on("focusout", leave);
     on("pointerdown", () => { tabbed = false; hide(); });
     on("click", hide);
+    on("input", hide); // typing can disable the button under the pointer
     on("scroll", () => { if (tabbed && current) place(current); else hide(); }); // Tab scrolls the button into view
     return () => { stop.abort(); clearTimeout(timer); };
   }, []);
