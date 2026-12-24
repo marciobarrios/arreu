@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ca">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Arreu: els països on has estat</title>
+    <meta name="description" content="Marca els països que has visitat en un globus, desa-hi rutes i records, i comparteix el teu passaport digital. Gratis i sense compte." />
+    <meta name="theme-color" content="#e2e6ee" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Arreu: on has estat?" />
+    <meta property="og:description" content="Un globus, una ruta per viatge i un passaport digital per compartir." />
+    <meta property="og:image" content="%SITE_URL%/og.png" />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="%SITE_URL%/" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/geo/world.geo" as="fetch" crossorigin />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <h1>Arreu</h1>
+      <p>Marca els països que has visitat en un globus i comparteix el teu passaport. Necessites activar JavaScript.</p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
