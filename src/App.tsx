@@ -16,6 +16,7 @@ import { type View, go, useRoute, useWide } from "./ui/nav";
 import { PassportPanel } from "./ui/Passport";
 import { Settings } from "./ui/Settings";
 import { Toaster } from "./ui/toast";
+import { TooltipGroup } from "./ui/TooltipGroup";
 import { TripDetail, TripEditor, Trips } from "./ui/Trips";
 
 const PANEL = 404, NAV = 64;
@@ -192,12 +193,12 @@ export function App() {
               <button aria-pressed={!left} onClick={() => setLeft(false)}>{t.modeBeen}</button>
               <button aria-pressed={left} onClick={() => setLeft(true)}>{t.modeLeft}</button>
             </div>
-            <div className="tools">
-              <button className="icon" title={t.surprise} aria-label={t.surprise} onClick={surprise}><Icon name="dice" /></button>
-              <button className="icon" title={uv ? t.uvOff : t.uvOn} aria-label={uv ? t.uvOff : t.uvOn} aria-pressed={uv} onClick={() => setSettings({ theme: uv ? "paper" : "uv" })}><Icon name="lamp" /></button>
-              {wide && <button className="icon" title={t.zoomOut} aria-label={t.zoomOut} onClick={() => globe.current!.zoomBy(1 / 1.6)}><Icon name="minus" /></button>}
-              {wide && <button className="icon" title={t.zoomIn} aria-label={t.zoomIn} onClick={() => globe.current!.zoomBy(1.6)}><Icon name="plus" /></button>}
-            </div>
+            <TooltipGroup className="tools">
+              <button className="icon" aria-label={t.surprise} onClick={surprise}><Icon name="dice" /></button>
+              <button className="icon" aria-label={uv ? t.uvOff : t.uvOn} aria-pressed={uv} onClick={() => setSettings({ theme: uv ? "paper" : "uv" })}><Icon name="lamp" /></button>
+              {wide && <button className="icon" aria-label={t.zoomOut} onClick={() => globe.current!.zoomBy(1 / 1.6)}><Icon name="minus" /></button>}
+              {wide && <button className="icon" aria-label={t.zoomIn} onClick={() => globe.current!.zoomBy(1.6)}><Icon name="plus" /></button>}
+            </TooltipGroup>
           </div>
         )}
       </main>
