@@ -3,13 +3,14 @@ import type { Lang } from "../data/countries";
 import { useT } from "../i18n";
 import { eraseAll, exportBackup, importBackup, setSettings, useStore } from "../store/store";
 import { parseBackup } from "../store/transfer";
+import { Account } from "./Account";
 import { Icon } from "./icons";
 import { showToast } from "./toast";
 
 const NAMES: Record<Lang, string> = { ca: "Català", es: "Castellano", en: "English" };
 
 export function Settings({ onClose }: { onClose: () => void }) {
-  const t = useT(), lang = useStore((s) => s.settings.lang), ref = useRef<HTMLDialogElement>(null);
+  const t = useT(), lang = useStore((s) => s.settings.lang), account = useStore((s) => s.account), ref = useRef<HTMLDialogElement>(null);
   const [confirm, setConfirm] = useState(false);
   useEffect(() => ref.current!.showModal(), []);
   const download = async () => {
@@ -29,9 +30,10 @@ export function Settings({ onClose }: { onClose: () => void }) {
           <h2 className="label">{t.language}</h2>
           <div className="segments">{(Object.keys(NAMES) as Lang[]).map((l) => <button key={l} lang={l} aria-pressed={lang === l} onClick={() => setSettings({ lang: l })}>{NAMES[l]}</button>)}</div>
         </section>
+        <Account />
         <section className="field">
           <h2 className="label">{t.data}</h2>
-          <p>{t.dataText}</p>
+          <p>{account ? t.dataTextAccount : t.dataText}</p>
           <div className="actions">
             <button className="button" onClick={() => void download()}>{t.export}</button>
             <label className="button quiet">{t.import}
@@ -44,7 +46,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
             </label>
           </div>
         </section>
-        <section className="field">
+        {(!account || account.expired) && <section className="field">
           {confirm ? (
             <>
               <p>{t.eraseConfirm}</p>
@@ -54,7 +56,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
               </div>
             </>
           ) : <button className="button quiet danger" onClick={() => setConfirm(true)}>{t.erase}</button>}
-        </section>
+        </section>}
         <p className="hint">{t.credits}</p>
       </div>
     </dialog>

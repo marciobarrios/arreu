@@ -9,7 +9,8 @@
 - **Trips**: dates, company and places, with the route animated on the globe.
 - **Passport**: a booklet that stamps itself, exported as an image or an MP4 for WhatsApp.
 - **Ultraviolet light**: the dark theme, as border police would see it.
-- Catalan, Spanish and English. Works offline and needs no account.
+- **Optional account**: sign in with an email code to keep your phone and your computer in sync.
+- Catalan, Spanish and English. Works offline and without an account.
 
 The count uses 195 countries: 193 UN members plus Palestine and the Vatican. Territories such as Greenland or Taiwan can be marked, but count apart.
 
@@ -29,11 +30,28 @@ bun run data     # rebuild the map, country and city data from its sources
 |---|---|
 | `src/globe` | WebGL2 globe. Countries are triangulated ahead of time; the engraving and the holographic ink are shaders. Routes and labels go on a 2D canvas on top. |
 | `src/passport` | Stamps, pages and the shareable story, drawn on canvas. The video is encoded in the browser with WebCodecs. |
-| `src/store` | Data in IndexedDB. Every record has `updatedAt` and deletions are kept, so copies merge by "last write wins". |
+| `src/store` | Data in IndexedDB. Every record has `updatedAt` and deletions are kept, so copies merge by "last write wins". `sync.ts` keeps the account up to date. |
+| `api` | Sign-in, sync and photos, in one Vercel Function. |
+| `db/schema.sql` | Tables and the functions the API may call. |
 | `src/ui` | React interface. |
 | `scripts` | Builds the data in `public/geo` and `src/data`. |
 
-All data stays in the browser. There is no backend: accounts and sync can be added on top of the same merge that importing a copy uses.
+The app always works from the browser's own copy. With an account, it sends what changed and receives what other devices changed when it opens, after each edit and when the network comes back.
+
+## Accounts
+
+They run on [Neon](https://neon.com): Postgres, Neon Auth for the email codes and Object Storage for the photos. Without these variables the app still works, just without accounts.
+
+1. Create a Neon project, turn on Auth and create a private bucket called `photos`.
+2. Run `psql "$OWNER_URL" -f db/schema.sql`, then give the API's role a password: `alter role arreu_api password '…'`.
+3. Set these variables in `.env.local` for development and in Vercel for production:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | Pooled connection string of the `arreu_api` role |
+| `NEON_AUTH_BASE_URL` | Auth URL of the branch. Keep it private: the API limits how many codes can be requested. |
+| `STORAGE_ENDPOINT`, `STORAGE_REGION` | S3 endpoint and region of the branch |
+| `STORAGE_KEY_ID`, `STORAGE_SECRET` | Credential with `storage:read` and `storage:write` |
 
 ## Data
 

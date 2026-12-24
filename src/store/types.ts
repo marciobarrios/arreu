@@ -5,7 +5,7 @@ export type Again = "yes" | "maybe" | "no";
 
 /**
  * Every record carries `updatedAt`, and deletions stay as tombstones (`deleted`),
- * so two copies can be merged by "last write wins". Import uses it today; a sync backend can use it later.
+ * so two copies can be merged by "last write wins". Importing a copy and syncing an account both work that way.
  */
 export interface Synced { updatedAt: string; deleted?: boolean }
 
@@ -43,6 +43,21 @@ export interface Profile extends Synced {
 }
 
 export interface Photo extends Synced { id: string; blob: Blob }
+
+/** The signed-in account and how far this browser has got with it. */
+export interface Account {
+  id: string;
+  email: string;
+  /** Last revision received from the server. */
+  since: number;
+  /** `kind:id` → `updatedAt` of the version the server has. Anything different is still to be sent. */
+  known: Record<string, string>;
+  /** Photos the server has. */
+  photos: string[];
+  syncedAt?: string;
+  /** The session ended. The data stays here until the person signs in again. */
+  expired?: boolean;
+}
 
 export interface Settings { lang: Lang; theme: "paper" | "uv" }
 

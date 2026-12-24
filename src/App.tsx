@@ -6,6 +6,7 @@ import { DICTS, useLang, useT } from "./i18n";
 import { passportData } from "./passport/pages";
 import { computeStats, liveTrips, tripPath } from "./store/derive";
 import { load, setSettings, useStore } from "./store/store";
+import { startSync } from "./store/sync";
 import type { Place, Status } from "./store/types";
 import { Booklet } from "./ui/Booklet";
 import { Countries } from "./ui/Countries";
@@ -74,7 +75,7 @@ export function App() {
   placingRef.current = placing;
   const empty = ready && !stats.been.length && !stats.territories.length;
 
-  useEffect(() => void load(), []);
+  useEffect(() => void load().then(startSync), []);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dataset.theme = settings.theme;

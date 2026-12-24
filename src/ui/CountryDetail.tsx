@@ -28,11 +28,17 @@ function Stamp({ c, fresh }: { c: Country; fresh: boolean }) {
 function Photo({ code, id }: { code: string; id?: string }) {
   const t = useT();
   const [url, setUrl] = useState<string | null>(null);
+  const [away, setAway] = useState(false);
   const [error, setError] = useState(false);
   useEffect(() => {
+    setAway(false);
     if (!id) return setUrl(null);
     let made: string | null = null, live = true;
-    void getPhoto(id).then((b) => { if (b && live) setUrl((made = URL.createObjectURL(b))); }, () => {});
+    void getPhoto(id).catch(() => undefined).then((b) => {
+      if (!live) return;
+      if (b) setUrl((made = URL.createObjectURL(b)));
+      else setAway(true);
+    });
     return () => { live = false; if (made) URL.revokeObjectURL(made); };
   }, [id]);
   return (
@@ -43,7 +49,7 @@ function Photo({ code, id }: { code: string; id?: string }) {
           <img src={url} alt="" />
           <button className="icon" aria-label={t.removePhoto} onClick={() => void setPhoto(code, null)}><Icon name="trash" /></button>
         </figure>
-      ) : (
+      ) : id && !away ? null : (
         <label className="button quiet">
           <Icon name="image" />{t.addPhoto}
           <input type="file" accept="image/*" className="sr" onChange={(e) => {
@@ -53,6 +59,7 @@ function Photo({ code, id }: { code: string; id?: string }) {
           }} />
         </label>
       )}
+      {away && <p className="hint">{t.photoAway}</p>}
       {error && <p className="error" role="alert">{t.photoError}</p>}
     </div>
   );
@@ -117,7 +124,7 @@ export function CountryDetail({ c, onMark }: { c: Country; onMark: (code: string
           </section>
           <NoteList label={t.mustSee} hint={t.mustSeeHint} items={r.mustSee} onChange={(mustSee) => updateCountry(c.code, { mustSee })} />
           {been && <NoteList label={t.highlights} hint={t.highlightsHint} items={r.highlights} onChange={(highlights) => updateCountry(c.code, { highlights })} />}
-          <Field label={t.notes}>{(id) => <AutoText id={id} multiline value={r.notes} onSave={(notes) => updateCountry(c.code, { notes })} />}</Field>
+          <Field label={t.notes}>{(id) => <AutoText id={id} multiline maxLength={20000} value={r.notes} onSave={(notes) => updateCountry(c.code, { notes })} />}</Field>
           {been && <Photo code={c.code} id={r.photo} />}
         </>
       )}

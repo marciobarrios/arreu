@@ -101,6 +101,9 @@ a { color: inherit; }
 .button.danger { background: var(--stamp); border-color: var(--stamp); color: var(--stamp-ink); }
 .button.quiet.danger { background: none; color: var(--stamp); border-color: transparent; }
 .settings .button.quiet.danger { padding-inline: 0; }
+.account form { gap: 14px; }
+.account b { overflow-wrap: anywhere; }
+input.code { max-width: 9.5em; font: 24px/1.2 "Share Tech Mono", monospace; letter-spacing: .3em; }
 .button:disabled { opacity: .6; cursor: progress; }
 .button:focus-within:has(input:focus-visible) { outline: 2px solid var(--violet); outline-offset: 2px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -113,7 +116,7 @@ a { color: inherit; }
 .status button[data-s="lived"][aria-pressed="true"] { background: linear-gradient(100deg, #e6c25f, #f6e3a4 50%, #dcae45); color: #3a2a05; }
 .status button[data-s="wish"][aria-pressed="true"] { background: var(--stamp); color: var(--stamp-ink); }
 
-input[type="text"], input[type="search"], input[type="date"], textarea { width: 100%; min-height: 46px; padding: 9px 12px; background: var(--field); border: 1px solid var(--line); border-radius: 6px; font-size: 16px; appearance: none; }
+input[type="text"], input[type="email"], input[type="search"], input[type="date"], textarea { width: 100%; min-height: 46px; padding: 9px 12px; background: var(--field); border: 1px solid var(--line); border-radius: 6px; font-size: 16px; appearance: none; }
 textarea { resize: vertical; display: block; }
 input::placeholder, textarea::placeholder { color: var(--soft); opacity: .85; }
 input:focus-visible, textarea:focus-visible { outline-offset: -1px; }

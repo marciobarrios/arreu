@@ -21,36 +21,45 @@ function place(v: any): Place | null {
   return { name: str(v.name, 200), cc: getCountry(v.cc) ? v.cc : "", lon: v.lon, lat: v.lat };
 }
 
-/** Reads a file we may not have written: keeps what is valid and drops the rest. */
+// These read data we may not have written (a file, the server): they keep what is valid and drop the rest.
+
+export function parseCountry(r: any): CountryRecord | null {
+  if (!r || !getCountry(r.code) || !["visited", "lived", "wish"].includes(r.status)) return null;
+  return {
+    code: r.code, status: r.status, since: iso(r.since), updatedAt: iso(r.updatedAt),
+    ...(r.deleted === true && { deleted: true }),
+    ...(Number.isInteger(r.rating) && r.rating >= 1 && r.rating <= 5 && { rating: r.rating }),
+    ...(["yes", "maybe", "no"].includes(r.again) && { again: r.again }),
+    mustSee: list(r.mustSee), highlights: list(r.highlights), notes: str(r.notes, 20000),
+    ...(typeof r.photo === "string" && r.photo && { photo: str(r.photo, 100) }),
+  };
+}
+
+export function parseTrip(t: any): Trip | null {
+  if (!t || typeof t.id !== "string" || !t.id) return null;
+  return {
+    id: str(t.id, 100), title: str(t.title, 200), start: day(t.start), end: day(t.end),
+    companions: str(t.companions, 300), notes: str(t.notes, 20000), updatedAt: iso(t.updatedAt),
+    ...(t.deleted === true && { deleted: true }),
+    stops: (Array.isArray(t.stops) ? t.stops : []).map(place).filter(Boolean).slice(0, 300) as Place[],
+  };
+}
+
+export function parseProfile(raw: any): Profile {
+  const p = raw ?? {}, home = place(p.home);
+  return { name: str(p.name, 80), seed: str(p.seed, 60), updatedAt: iso(p.updatedAt), ...(home && { home }) };
+}
+
 export function parseBackup(text: string): Backup {
   const raw = JSON.parse(text);
   if (raw?.app !== "arreu" || raw.version !== 1) throw new Error("not-arreu");
-  const countries = (Array.isArray(raw.countries) ? raw.countries : [])
-    .filter((r: any) => r && getCountry(r.code) && ["visited", "lived", "wish"].includes(r.status))
-    .map((r: any): CountryRecord => ({
-      code: r.code, status: r.status, since: iso(r.since), updatedAt: iso(r.updatedAt),
-      ...(r.deleted === true && { deleted: true }),
-      ...(Number.isInteger(r.rating) && r.rating >= 1 && r.rating <= 5 && { rating: r.rating }),
-      ...(["yes", "maybe", "no"].includes(r.again) && { again: r.again }),
-      mustSee: list(r.mustSee), highlights: list(r.highlights), notes: str(r.notes, 20000),
-      ...(typeof r.photo === "string" && { photo: str(r.photo, 100) }),
-    }));
-  const trips = (Array.isArray(raw.trips) ? raw.trips : [])
-    .filter((t: any) => t && typeof t.id === "string" && t.id)
-    .map((t: any): Trip => ({
-      id: str(t.id, 100), title: str(t.title, 200), start: day(t.start), end: day(t.end),
-      companions: str(t.companions, 300), notes: str(t.notes, 20000), updatedAt: iso(t.updatedAt),
-      ...(t.deleted === true && { deleted: true }),
-      stops: (Array.isArray(t.stops) ? t.stops : []).map(place).filter(Boolean).slice(0, 300) as Place[],
-    }));
-  const p = raw.profile ?? {};
-  const home = place(p.home);
-  const photos = (Array.isArray(raw.photos) ? raw.photos : [])
-    .filter((x: any) => x && typeof x.id === "string" && typeof x.data === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(x.data))
-    .map((x: any) => ({ id: str(x.id, 100), updatedAt: iso(x.updatedAt), data: x.data }));
+  const all = <T,>(v: unknown, parse: (x: any) => T | null) => (Array.isArray(v) ? v : []).map(parse).filter((x): x is T & {} => x !== null);
   return {
-    app: "arreu", version: 1, exportedAt: iso(raw.exportedAt), countries, trips, photos,
-    profile: { name: str(p.name, 80), seed: str(p.seed, 60), updatedAt: iso(p.updatedAt), ...(home && { home }) },
+    app: "arreu", version: 1, exportedAt: iso(raw.exportedAt),
+    countries: all(raw.countries, parseCountry), trips: all(raw.trips, parseTrip), profile: parseProfile(raw.profile),
+    photos: all(raw.photos, (x) =>
+      x && typeof x.id === "string" && typeof x.data === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(x.data)
+        ? { id: str(x.id, 100), updatedAt: iso(x.updatedAt), data: x.data as string } : null),
   };
 }
 

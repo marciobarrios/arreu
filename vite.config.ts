@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
-import { type Plugin, defineConfig } from "vite";
+import { type Plugin, defineConfig, loadEnv } from "vite";
 
 const SITE_URL = process.env.SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:4173");
 
@@ -31,4 +31,25 @@ e.respondWith(caches.match(r,{ignoreSearch:true}).then(h=>h||fetch(r)))});`,
   };
 }
 
-export default defineConfig({ plugins: [react(), site()], build: { target: "es2023" } });
+/** Serves api/index.ts in development, with the variables from .env.local. */
+function api(): Plugin {
+  return {
+    name: "arreu-api",
+    configureServer(server) {
+      Object.assign(process.env, { ...loadEnv("development", process.cwd(), ""), ...process.env });
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith("/api/")) return next();
+        const { handle } = await server.ssrLoadModule("/api/index.ts");
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c);
+        const reply: Response = await handle(new Request(`http://${req.headers.host}${req.url}`, {
+          method: req.method, headers: req.headers as Record<string, string>, ...(chunks.length && { body: Buffer.concat(chunks) }),
+        }));
+        res.writeHead(reply.status, Object.fromEntries(reply.headers));
+        res.end(Buffer.from(await reply.arrayBuffer()));
+      });
+    },
+  };
+}
+
+export default defineConfig({ plugins: [react(), site(), api()], build: { target: "es2023" } });

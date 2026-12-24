@@ -106,7 +106,7 @@ export function TripEditor({ trip, withCountry, askPlace }: { trip?: Trip; withC
         <Field label={t.end} error={badDates ? t.endBeforeStart : undefined}>{(id) => <input id={id} type="date" value={f.end} min={f.start || undefined} onChange={(e) => put({ end: e.target.value })} />}</Field>
       </div>
       <Field label={t.companions}>{(id) => <input id={id} type="text" value={f.companions} maxLength={200} placeholder={t.companionsHint} onChange={(e) => put({ companions: e.target.value })} />}</Field>
-      <Field label={t.notes}>{(id) => <textarea id={id} rows={3} value={f.notes} onChange={(e) => put({ notes: e.target.value })} />}</Field>
+      <Field label={t.notes}>{(id) => <textarea id={id} rows={3} maxLength={20000} value={f.notes} onChange={(e) => put({ notes: e.target.value })} />}</Field>
       <div className="actions">
         <button className="button" onClick={save}>{t.save}</button>
         {trip && <button className="button quiet danger" onClick={() => { setTripDeleted(trip.id, true); go({ detail: null }); showToast(t.tripDeleted, { label: t.undo, run: () => setTripDeleted(trip.id, false) }); }}>{t.deleteTrip}</button>}
