@@ -1,10 +1,12 @@
 /**
  * The whole backend: sign in with an email code, sync and photos.
- * Neon Auth sends and checks the codes. After that we keep our own session, because Neon's lasts a week
+ * Neon Auth makes and checks the codes, and hands them to our webhook to send them with Resend. After that we keep our own session, because Neon's lasts a week
  * and people open a travel app a few times a year.
  */
+import { createPublicKey, type KeyObject, verify } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { AwsClient } from "aws4fetch";
+import { codeEmail, readLang } from "./_email.js";
 
 const COOKIE = "__Host-arreu";
 const MAX_BODY = 4_000_000, MAX_RECORD = 300_000, MAX_PHOTO = 3_000_000;
@@ -57,12 +59,12 @@ async function fields(req: Request, max = 2000): Promise<any> {
 // ------------------------------------------------------------ sign in
 
 /** Only two of Neon Auth's endpoints are reachable, and only through here. */
-async function auth(path: string, payload: unknown) {
+async function auth(path: string, payload: unknown, agent = "Arreu") {
   const base = env("NEON_AUTH_BASE_URL");
   return fetch(`${base}/${path}`, {
     method: "POST", body: JSON.stringify(payload),
-    headers: { "content-type": "application/json", origin: new URL(base).origin },
-    signal: AbortSignal.timeout(15000),
+    headers: { "content-type": "application/json", origin: new URL(base).origin, "user-agent": agent },
+    signal: AbortSignal.timeout(20000),
   });
 }
 
@@ -81,13 +83,56 @@ async function throttle(req: Request, what: string, email: string, perIp: number
 }
 
 async function sendCode(req: Request) {
-  const email = readEmail((await fields(req)).email);
+  const f = await fields(req), email = readEmail(f.email);
   await throttle(req, "send", email, 15, 5);
-  const r = await auth("email-otp/send-verification-otp", { email, type: "sign-in" });
+  // Neon repeats the user agent to the webhook: it is how the webhook learns the language and which request this is.
+  const id = crypto.randomUUID();
+  const r = await auth("email-otp/send-verification-otp", { email, type: "sign-in" }, `Arreu/${readLang(f.lang)} ${id}`);
   if (!r.ok) {
     console.error("send code", r.status, (await r.text()).slice(0, 300));
     throw new Problem(r.status === 429 ? 429 : 502, r.status === 429 ? "too-many" : "send-failed");
   }
+  // Neon answers 200 even when the webhook fails, so we ask whether the email really left.
+  if (process.env.RESEND_API_KEY && (await markSent(id))) throw new Problem(502, "send-failed");
+  return json({ ok: true });
+}
+/** True the first time: the webhook marks the request when Resend takes the email. */
+const markSent = async (id: string) => (await call("allow", await sha256(`sent ${id}`), 1, 600)) as boolean;
+
+const keys = new Map<string, KeyObject>();
+/** Checks that a webhook comes from our Neon Auth. https://neon.com/docs/auth/guides/webhooks */
+async function signed(req: Request, raw: Uint8Array) {
+  const [signature, kid, time] = ["signature", "signature-kid", "timestamp"].map((h) => req.headers.get(`neon-better-auth-${h}`) ?? "");
+  const [head, empty, sig] = signature.split(".");
+  if (!head || empty !== "" || !sig || !kid || !(Math.abs(Date.now() - Number(time)) < 300_000)) return false;
+  if (!keys.has(kid)) {
+    const r = await fetch(`${env("NEON_AUTH_BASE_URL")}/.well-known/jwks.json`, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(`JWKS ${r.status}`);
+    for (const k of ((await r.json()) as { keys: (JsonWebKey & { kid: string })[] }).keys) keys.set(k.kid, createPublicKey({ key: k as any, format: "jwk" }));
+  }
+  const key = keys.get(kid), b64 = (v: string | Uint8Array) => Buffer.from(v as string).toString("base64url");
+  return key?.asymmetricKeyType === "ed25519" && verify(null, Buffer.from(`${head}.${b64(`${time}.${b64(raw)}`)}`), key, Buffer.from(sig, "base64url"));
+}
+
+async function webhook(req: Request) {
+  const raw = await body(req, 50_000);
+  if (!(await signed(req, raw))) throw new Problem(401, "bad-signature");
+  const { event_id, event_type, user, event_data: d } = JSON.parse(new TextDecoder().decode(raw));
+  if (event_type !== "send.otp" || d.otp_type !== "sign-in") return json({ ok: true });
+  const [, lang, id] = /^Arreu\/(\w+)(?: ([\w-]{36}))?$/.exec(d.user_agent ?? "") ?? [];
+  const minutes = Math.max(1, Math.round((Date.parse(d.expires_at) - Date.now()) / 60_000));
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    // Neon repeats the event if we are slow. The key keeps that from sending two emails.
+    headers: { authorization: `Bearer ${env("RESEND_API_KEY")}`, "content-type": "application/json", "idempotency-key": event_id, "user-agent": "arreu" },
+    body: JSON.stringify({ from: "Arreu <no-reply@arreu.app>", to: user.email, ...codeEmail(readLang(lang), d.otp_code, minutes) }),
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!r.ok) {
+    console.error("resend", r.status, (await r.text()).slice(0, 300));
+    throw new Problem(502, "send-failed");
+  }
+  if (id) await markSent(id);
   return json({ ok: true });
 }
 
@@ -193,6 +238,7 @@ async function deleteAccount(req: Request) {
 const routes: Record<string, (req: Request, url: URL) => Promise<Response>> = {
   "POST /api/code": sendCode,
   "POST /api/verify": verifyCode,
+  "POST /api/webhook": webhook,
   "POST /api/sign-out": signOut,
   "POST /api/sync": sync,
   "PUT /api/photo": putPhoto,
@@ -204,7 +250,7 @@ export async function handle(req: Request): Promise<Response> {
   try {
     const url = new URL(req.url), route = routes[`${req.method} ${url.pathname}`];
     if (!route) throw new Problem(404, "not-found");
-    if (req.method !== "GET") {
+    if (req.method !== "GET" && route !== webhook) {
       // The cookie travels by itself, so only our own pages may change anything.
       const origin = req.headers.get("origin"), host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
       if (!origin || !URL.canParse(origin) || new URL(origin).host !== host) throw new Problem(403, "bad-origin");

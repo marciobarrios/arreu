@@ -52,6 +52,9 @@ They run on [Neon](https://neon.com): Postgres, Neon Auth for the email codes an
 | `NEON_AUTH_BASE_URL` | Auth URL of the branch. Keep it private: the API limits how many codes can be requested. |
 | `STORAGE_ENDPOINT`, `STORAGE_REGION` | S3 endpoint and region of the branch |
 | `STORAGE_KEY_ID`, `STORAGE_SECRET` | Credential with `storage:read` and `storage:write` |
+| `RESEND_API_KEY` | Optional, with a sending-only key of [Resend](https://resend.com). See below. |
+
+Without `RESEND_API_KEY`, Neon sends the codes itself, in English. To send our own email in the user's language, set the key, verify the domain in Resend, change the sender in `api/index.ts` and point the branch's Neon Auth webhook to `https://<your-site>/api/webhook` with the `send.otp` event and a 7 second timeout. Production works this way; the `dev` branch uses Neon's sender, because the webhook can't reach `localhost`.
 
 ## Data
 

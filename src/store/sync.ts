@@ -139,7 +139,7 @@ export function startSync() {
 
 // ------------------------------------------------------------ account
 
-export const sendCode = (email: string) => api("POST", "code", { email });
+export const sendCode = (email: string) => api("POST", "code", { email, lang: getState().settings.lang });
 
 export async function signIn(email: string, code: string) {
   const user: { id: string; email: string } = await api("POST", "verify", { email, code });
