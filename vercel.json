@@ -5,7 +5,7 @@
     "fra1"
   ],
   "installCommand": "bun install --frozen-lockfile",
-  "buildCommand": "bunx bun@1.5.0 run build",
+  "buildCommand": "npx -y bun@1.5.0 run build",
   "outputDirectory": "dist",
   "functions": {
     "api/index.ts": {
