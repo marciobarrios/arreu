@@ -16,6 +16,10 @@
     {
       "source": "/api/(.*)",
       "destination": "/api/index"
+    },
+    {
+      "source": "/p/(.*)",
+      "destination": "/api/index"
     }
   ],
   "headers": [

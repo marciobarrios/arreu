@@ -222,7 +222,7 @@ export function App() {
           {panel === "countries" && <Countries onMark={onMark} />}
           {panel === "trips" && <Trips />}
           {panel === "passport" && !wide && covered && <div className="booklet-inline"><Booklet d={passport} single /></div>}
-          {panel === "passport" && <PassportPanel d={passport} />}
+          {panel === "passport" && <PassportPanel d={passport} onAccount={() => setSettingsOpen(true)} />}
         </aside>
       )}
 

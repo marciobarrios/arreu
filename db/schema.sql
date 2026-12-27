@@ -33,6 +33,18 @@ create table if not exists arreu.photo (
   primary key (user_id, id)
 );
 
+-- The passport a person has chosen to publish. A copy: it only changes when they publish it again.
+create table if not exists arreu.share (
+  user_id uuid primary key references neon_auth."user" (id) on delete cascade,
+  token text not null unique,
+  name text not null,
+  been int not null,
+  lang text not null,
+  cover bytea not null,
+  passport bytea not null,
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists arreu.throttle (key text primary key, hits int not null, until timestamptz not null);
 
 -- ------------------------------------------------------------ sessions
@@ -144,6 +156,41 @@ $$;
 create or replace function arreu.photo_ids(p_hash bytea) returns jsonb
 language sql security definer set search_path = '' as $$
   select coalesce(jsonb_agg(id), '[]') from arreu.photo where user_id = arreu.whoami(p_hash)
+$$;
+
+-- ------------------------------------------------------------ shared passport
+
+create or replace function arreu.share_mine(p_hash bytea) returns jsonb
+language sql security definer set search_path = '' as $$
+  select jsonb_build_object('token', token, 'updatedAt', updated_at) from arreu.share where user_id = arreu.whoami(p_hash)
+$$;
+
+/** Publishing again keeps the address. Null means there is no session. */
+create or replace function arreu.share_put(p_hash bytea, p_token text, p_name text, p_been int, p_lang text, p_cover bytea, p_passport bytea) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := arreu.whoami(p_hash); s arreu.share;
+begin
+  if u is null then return null; end if;
+  insert into arreu.share (user_id, token, name, been, lang, cover, passport)
+    values (u, p_token, p_name, p_been, p_lang, p_cover, p_passport)
+    on conflict (user_id) do update set name = excluded.name, been = excluded.been, lang = excluded.lang,
+      cover = excluded.cover, passport = excluded.passport, updated_at = now()
+    returning * into s;
+  return jsonb_build_object('token', s.token, 'updatedAt', s.updated_at);
+end $$;
+
+create or replace function arreu.share_drop(p_hash bytea) returns void
+language sql security definer set search_path = '' as $$ delete from arreu.share where user_id = arreu.whoami(p_hash) $$;
+
+/** These two need no session: the token is the permission. */
+create or replace function arreu.share_page(p_token text) returns jsonb
+language sql security definer set search_path = '' as $$
+  select jsonb_build_object('name', name, 'been', been, 'lang', lang, 'version', floor(extract(epoch from updated_at) * 1000)) from arreu.share where token = p_token
+$$;
+
+create or replace function arreu.share_image(p_token text, p_which text) returns text
+language sql security definer set search_path = '' as $$
+  select encode(case when p_which = 'cover' then cover else passport end, 'base64') from arreu.share where token = p_token
 $$;
 
 /** Removes the person from Neon Auth; everything above goes with them. */

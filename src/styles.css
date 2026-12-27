@@ -246,8 +246,13 @@ dialog::backdrop { background: rgb(10 30 44 / .5); }
 .settings-body header .icon { background: none; border-color: transparent; margin: -6px -10px -6px 0; }
 dialog.share { max-width: 92vw; }
 .share-body { padding: 14px; display: grid; gap: 14px; justify-items: center; }
-.share-body img, .share-body video { height: min(66dvh, 800px); max-width: 100%; aspect-ratio: 9 / 16; border-radius: 6px; background: var(--paper); object-fit: contain; }
+.share-body img, .share-body video { height: min(66dvh, 800px); max-width: 100%; aspect-ratio: auto 9 / 16; border-radius: 6px; background: var(--paper); object-fit: contain; }
+.share-body img { height: auto; max-height: min(66dvh, 800px); }
 .share-body .actions { justify-content: center; }
+.share-link { overflow-wrap: anywhere; }
+.share-link a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
+.share-apps { display: grid; gap: 8px; justify-items: center; max-width: 420px; text-align: center; text-wrap: pretty; color: var(--soft); font-size: 14.5px; }
+section.field > .share-sheet { justify-self: stretch; }
 .toaster { position: fixed; inset: auto 0 calc(var(--nav) + 74px); display: grid; place-items: center; pointer-events: none; z-index: 20; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 16px; min-height: 46px; max-width: calc(100vw - 32px); background: var(--ink); color: var(--paper); border-radius: 6px; font-size: 15px; font-weight: 550; animation: rise .28s var(--out); box-shadow: 0 8px 30px var(--shadow); }
 .toast span { padding-right: 10px; }

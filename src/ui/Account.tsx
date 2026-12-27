@@ -16,7 +16,8 @@ export function Account() {
   );
 }
 
-function useAction() {
+/** Runs something that calls the server and turns a failure into a message. */
+export function useAction() {
   const t = useT();
   const [busy, setBusy] = useState(false), [error, setError] = useState<string>();
   const act = async (work: () => Promise<unknown>) => {
