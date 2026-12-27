@@ -38,7 +38,7 @@ function api(): Plugin {
     configureServer(server) {
       Object.assign(process.env, { ...loadEnv("development", process.cwd(), ""), ...process.env });
       server.middlewares.use(async (req, res, next) => {
-        if (!req.url?.startsWith("/api/")) return next();
+        if (!/^\/(api|p)\//.test(req.url ?? "")) return next();
         const { handle } = await server.ssrLoadModule("/api/index.ts");
         const chunks: Buffer[] = [];
         for await (const c of req) chunks.push(c);
