@@ -21,6 +21,7 @@ The count uses 195 countries: 193 UN members plus Palestine and the Vatican. Ter
 bun install
 bun run dev      # http://localhost:5173
 bun run test
+bun run typecheck
 bun run build    # static site in dist/
 bun run data     # rebuild the map, country and city data from its sources
 ```

@@ -6,10 +6,10 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "bun check && vite build",
     "preview": "vite preview",
     "test": "bun test src",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check",
     "data": "bun scripts/build-data.ts"
   },
   "dependencies": {

@@ -1,11 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  },
   "framework": "vite",
   "regions": [
     "fra1"
   ],
   "installCommand": "bun install --frozen-lockfile",
-  "buildCommand": "bun run build",
+  "buildCommand": "npx -y bun@1.5.0 run build",
   "outputDirectory": "dist",
   "functions": {
     "api/index.ts": {
