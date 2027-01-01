@@ -7,7 +7,8 @@
 - **Globe**: drag, zoom and tap to mark a country as visited, lived in or on your wish list. Switch to "What's left" to see the rest of the world.
 - **Countries**: rating, "would you go back?", must-sees, highlights, notes and a photo.
 - **Trips**: dates, company and places, with the route animated on the globe.
-- **Passport**: a booklet that stamps itself, exported as an image or an MP4 for WhatsApp.
+- **Passport**: a booklet that stamps itself, exported as an image or an MP4 for WhatsApp and X. The full passport puts every stamp and trip in one image.
+- **Public link**: with an account, publish a copy of the passport at `/p/…`, with a preview in chats. Update it or withdraw it whenever you like.
 - **Ultraviolet light**: the dark theme, as border police would see it.
 - **Optional account**: sign in with an email code to keep your phone and your computer in sync.
 - Catalan, Spanish and English. Works offline and without an account.
@@ -32,7 +33,7 @@ bun run data     # rebuild the map, country and city data from its sources
 | `src/globe` | WebGL2 globe. Countries are triangulated ahead of time; the engraving and the holographic ink are shaders. Routes and labels go on a 2D canvas on top. |
 | `src/passport` | Stamps, pages and the shareable story, drawn on canvas. The video is encoded in the browser with WebCodecs. |
 | `src/store` | Data in IndexedDB. Every record has `updatedAt` and deletions are kept, so copies merge by "last write wins". `sync.ts` keeps the account up to date. |
-| `api` | Sign-in, sync and photos, in one Vercel Function. |
+| `api` | Sign-in, sync, photos and the public page of a shared passport, in one Vercel Function. |
 | `db/schema.sql` | Tables and the functions the API may call. |
 | `src/ui` | React interface. |
 | `scripts` | Builds the data in `public/geo` and `src/data`. |

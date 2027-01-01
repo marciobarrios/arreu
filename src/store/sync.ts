@@ -18,10 +18,14 @@ const setStatus = (s: SyncStatus) => { status = s; for (const l of listeners) l(
 export const useSyncStatus = () => useSyncExternalStore((l) => { listeners.add(l); return () => void listeners.delete(l); }, () => status);
 
 async function api(method: string, path: string, body?: unknown): Promise<any> {
-  const blob = body instanceof Blob;
+  const raw = body instanceof Blob || body instanceof FormData;
   let r: Response;
   try {
-    r = await fetch(`/api/${path}`, { method, body: blob ? body : JSON.stringify(body ?? {}), headers: { "content-type": blob ? body.type : "application/json" } });
+    r = await fetch(`/api/${path}`, {
+      method, ...(method !== "GET" && { body: raw ? body : JSON.stringify(body ?? {}) }),
+      // The browser writes the type of a form itself, with its boundary.
+      headers: body instanceof FormData ? {} : { "content-type": body instanceof Blob ? body.type : "application/json" },
+    });
   } catch {
     throw new ApiError("offline");
   }
@@ -164,4 +168,25 @@ export async function signOut() {
 export async function deleteAccount() {
   await api("DELETE", "account");
   await saveAccount(null);
+}
+
+// ------------------------------------------------------------ shared passport
+
+export interface Shared { token: string; updatedAt: string }
+
+async function shareApi(method: string, body?: FormData): Promise<Shared | null> {
+  try {
+    return (await api(method, "share", body)).share ?? null;
+  } catch (e) {
+    // Syncing notices that the session has ended and asks to sign in again.
+    if (e instanceof ApiError && e.status === 401) await sync().catch(() => {});
+    throw e;
+  }
+}
+export const getShared = () => shareApi("GET");
+export const unpublish = () => shareApi("DELETE");
+export function publish(p: { name: string; been: number; lang: string; cover: Blob; passport: Blob }) {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(p)) f.set(k, v instanceof Blob ? v : String(v));
+  return shareApi("PUT", f);
 }

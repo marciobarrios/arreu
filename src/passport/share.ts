@@ -2,8 +2,9 @@ import { getCountry } from "../data/countries";
 import { Globe } from "../globe/Globe";
 import { type LonLat, type Vec3, clamp, easeInOut, easeOut, lerp, toVec } from "../globe/math";
 import { DICTS } from "../i18n";
-import type { Status } from "../store/types";
+import type { Status, Trip } from "../store/types";
 import { PAGE_H, PAGE_W, PER_PAGE, type PassportData, drawIdPage, foil, paper, stampSlots } from "./pages";
+import { PAGE_SHEET_W, drawCard, drawSheet } from "./sheet";
 import { DISPLAY, MONO, SANS, fit, loadFonts, stampCanvas } from "./stamp";
 
 export const STORY_W = 1080;
@@ -205,17 +206,39 @@ export class Story {
   }
 }
 
-const pngOf = (c: HTMLCanvasElement) =>
-  new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("png"))), "image/png"));
+const blobOf = (c: HTMLCanvasElement, type: string, quality = 0.92) =>
+  new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error(type))), type, quality));
 
 export async function makeImage(d: PassportData, statuses: Map<string, Status>): Promise<File> {
   const story = await Story.create(d, statuses);
   try {
     story.draw(VIDEO_SECONDS);
-    return new File([await pngOf(story.canvas)], "arreu.png", { type: "image/png" });
+    return new File([await blobOf(story.canvas, "image/png")], "arreu.png", { type: "image/png" });
   } finally {
     story.destroy();
   }
+}
+
+/** The whole passport on one sheet, with every stamp and every trip. */
+export async function makeSheet(d: PassportData, trips: Trip[]): Promise<File> {
+  await loadFonts();
+  const canvas = document.createElement("canvas");
+  drawSheet(canvas, d, trips);
+  // As a PNG it would go over the 5 MB that X takes.
+  return new File([await blobOf(canvas, "image/jpeg")], "arreu-passport.jpg", { type: "image/jpeg" });
+}
+
+/** The two images of the public page: the passport itself and the preview for chats. */
+export async function makePublic(d: PassportData, trips: Trip[]) {
+  await loadFonts();
+  const card = document.createElement("canvas"), sheet = document.createElement("canvas");
+  drawCard(card, d);
+  drawSheet(sheet, d, trips, PAGE_SHEET_W);
+  // WhatsApp skips heavy previews, and the server takes 4 MB in all.
+  const cover = await blobOf(card, "image/jpeg", 0.8);
+  let passport = await blobOf(sheet, "image/jpeg", 0.88);
+  for (const q of [0.7, 0.5, 0.3]) if (passport.size > 3_400_000) passport = await blobOf(sheet, "image/jpeg", q);
+  return { cover, passport };
 }
 
 const loadEncoder = () => import("mediabunny");

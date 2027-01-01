@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { rotate, toVec, unproject } from "../globe/math";
 import { computeStats } from "../store/derive";
 import { PAGE_H, PAGE_W, type PassportData, mrz, pageList, stampSlots } from "./pages";
+import { PAGE_SHEET_W, SHEET_W, routeText, sheetLayout } from "./sheet";
 import { stampDate } from "./stamp";
 
 const stats = computeStats({ countries: {}, trips: {}, profile: { name: "", seed: "s", updatedAt: "" } });
@@ -43,4 +44,19 @@ test("tapping the globe gives back the point that was drawn there", () => {
     expect(back[1]).toBeCloseTo(at[1], 5);
   }
   expect(unproject(1, 1, [0, 0])).toBeNull();
+});
+
+test("the full passport has room for every stamp and trip, within what an iPhone can draw", () => {
+  for (const [n, width] of [0, 1, 4, 30, 90, 250].flatMap((n) => [[n, SHEET_W], [n, PAGE_SHEET_W]]))
+    for (const trips of [0, 1, 6, 40, 600]) {
+      const l = sheetLayout(n, trips, width);
+      expect(l.tripsY).toBeGreaterThanOrEqual(Math.ceil(n / l.cols) * l.cell);
+      expect(l.tripCols * l.tripRows).toBeGreaterThanOrEqual(trips);
+      expect(width * l.scale * l.height * l.scale).toBeLessThanOrEqual(16_000_001);
+    }
+});
+
+test("a route names each place once in a row", () => {
+  const stops = ["Oslo", "Oslo", "Bergen", "Oslo"].map((name) => ({ name, cc: "NO", lon: 0, lat: 0 }));
+  expect(routeText({ stops })).toBe("Oslo – Bergen – Oslo");
 });

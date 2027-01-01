@@ -68,7 +68,7 @@ export function paper(w: number, h: number, seed: string, countries: number, uv:
     x.strokeStyle = ink;
     for (let k = -h * 0.25; k < h * 1.25; k += 13 * u) {
       x.beginPath();
-      for (let i = 0; i <= w; i += 8 * u)
+      for (let i = 0; i < w + 8 * u; i += 8 * u) // one step past the edge
         x.lineTo(i, k + off * u + i * tilt * (side ? -1 : 1) + Math.sin(i / (46 * u) + k / (90 * u)) * 11 * u + Math.sin(i / (150 * u) - k / (60 * u)) * 9 * u);
       x.stroke();
     }

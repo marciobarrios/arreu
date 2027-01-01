@@ -1,5 +1,5 @@
 /**
- * The whole backend: sign in with an email code, sync and photos.
+ * The whole backend: sign in with an email code, sync, photos and shared passports.
  * Neon Auth makes and checks the codes, and hands them to our webhook to send them with Resend. After that we keep our own session, because Neon's lasts a week
  * and people open a travel app a few times a year.
  */
@@ -7,6 +7,7 @@ import { createPublicKey, type KeyObject, verify } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { AwsClient } from "aws4fetch";
 import { codeEmail, readLang } from "./_email.js";
+import { gonePage, sharePage } from "./_page.js";
 
 const COOKIE = "__Host-arreu";
 const MAX_BODY = 4_000_000, MAX_RECORD = 300_000, MAX_PHOTO = 3_000_000;
@@ -203,7 +204,7 @@ const photoId = (url: URL) => {
 
 async function putPhoto(req: Request, url: URL) {
   const hash = await session(req), id = photoId(url), data = await body(req, MAX_PHOTO);
-  if (data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) throw new Problem(415, "not-a-jpeg");
+  if (!isJpeg(data)) throw new Problem(415, "not-a-jpeg");
   const user = await call("photo_add", hash, id);
   if (!user) throw new Problem(401, "signed-out");
   if (user === "full") throw new Problem(409, "full");
@@ -233,6 +234,61 @@ async function deleteAccount(req: Request) {
   return json({ ok: true }, 200, cookie("", 0));
 }
 
+// ------------------------------------------------------------ shared passport
+
+const isJpeg = (b: Uint8Array) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+
+async function getShare(req: Request) {
+  const hash = await session(req);
+  if (!(await call("whoami", hash))) throw new Problem(401, "signed-out");
+  return json({ share: await call("share_mine", hash) });
+}
+
+/** Publishes the passport or replaces the published one, which keeps its address. */
+async function putShare(req: Request) {
+  const hash = await session(req), user = await call("whoami", hash);
+  if (!user) throw new Problem(401, "signed-out");
+  if (!(await call("allow", await sha256(`share ${user}`), 30, 3600))) throw new Problem(429, "too-many");
+  const raw = await body(req, MAX_BODY);
+  const f = await new Response(raw, { headers: { "content-type": req.headers.get("content-type") ?? "" } }).formData().catch(() => { throw new Problem(400, "bad-request"); });
+  const file = async (key: string) => {
+    const v = f.get(key);
+    if (!v || typeof v === "string") throw new Problem(400, "bad-request");
+    const b = new Uint8Array(await v.arrayBuffer());
+    if (!isJpeg(b)) throw new Problem(415, "not-a-jpeg");
+    return hex(b.buffer);
+  };
+  const been = Number(f.get("been")), name = String(f.get("name") ?? "").replaceAll("\0", "").trim().slice(0, 80);
+  if (!Number.isInteger(been) || been < 0 || been > 195) throw new Problem(400, "bad-request");
+  const token = Buffer.from(crypto.getRandomValues(new Uint8Array(12))).toString("base64url");
+  const share = await call("share_put", hash, token, name, been, readLang(f.get("lang")), await file("cover"), await file("passport"));
+  if (!share) throw new Problem(401, "signed-out");
+  return json({ share });
+}
+
+async function deleteShare(req: Request) {
+  const hash = await session(req);
+  if (!(await call("whoami", hash))) throw new Problem(401, "signed-out");
+  await call("share_drop", hash);
+  return json({ ok: true });
+}
+
+/** What anyone with the link can open: the page and its two images. */
+async function publicShare(req: Request, url: URL) {
+  const [, token, image] = /^\/p\/([\w-]{16})(?:\/(cover|passport)\.jpg)?\/?$/.exec(url.pathname) ?? [];
+  if (token && image) {
+    const data: string | null = await call("share_image", token, image);
+    if (!data) throw new Problem(404, "not-found");
+    // Short, so a removed passport disappears soon.
+    return new Response(Buffer.from(data, "base64"), { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=60, s-maxage=60", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" } });
+  }
+  const share = token ? await call("share_page", token) : null;
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host;
+  const origin = `${/^localhost(:|$)/.test(host) ? "http" : "https"}://${/^[\w.:-]+$/.test(host) ? host : url.host}`;
+  const html = share ? sharePage(origin, token, { ...share, lang: readLang(share.lang) }) : gonePage(readLang(req.headers.get("accept-language")?.slice(0, 2)));
+  return new Response(html, { status: share ? 200 : 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+
 // ------------------------------------------------------------ routes
 
 const routes: Record<string, (req: Request, url: URL) => Promise<Response>> = {
@@ -244,13 +300,16 @@ const routes: Record<string, (req: Request, url: URL) => Promise<Response>> = {
   "PUT /api/photo": putPhoto,
   "GET /api/photo": getPhoto,
   "DELETE /api/account": deleteAccount,
+  "GET /api/share": getShare,
+  "PUT /api/share": putShare,
+  "DELETE /api/share": deleteShare,
 };
 
 export async function handle(req: Request): Promise<Response> {
   try {
-    const url = new URL(req.url), route = routes[`${req.method} ${url.pathname}`];
+    const url = new URL(req.url), route = /^(GET|HEAD)$/.test(req.method) && url.pathname.startsWith("/p/") ? publicShare : routes[`${req.method} ${url.pathname}`];
     if (!route) throw new Problem(404, "not-found");
-    if (req.method !== "GET" && route !== webhook) {
+    if (req.method !== "GET" && route !== webhook && route !== publicShare) {
       // The cookie travels by itself, so only our own pages may change anything.
       const origin = req.headers.get("origin"), host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
       if (!origin || !URL.canParse(origin) || new URL(origin).host !== host) throw new Problem(403, "bad-origin");
